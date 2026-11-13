@@ -743,6 +743,29 @@ wait_for_blocked_request() {
 	waitForProcess "${wait_time}" "${sleep_time}" "${command}" >/dev/null 2>/dev/null
 }
 
+# Wait until a pod has logged at least one line, so that a test looking at
+# the output of a command the pod runs can tell "nothing printed yet" from
+# "printed something else than expected".
+#
+# Parameters:
+#	$1 - pod name
+#	$2 - how long to wait for, in seconds (default: 60)
+#
+wait_for_pod_logs() {
+	local -r pod="$1"
+	# Not named wait_time: waitForProcess() counts down on a variable of
+	# that name, which bash's dynamic scoping would resolve to this one.
+	local -r timeout_secs="${2:-60}"
+	local -r start_seconds="${SECONDS}"
+
+	local -r command="[ \"\$(kubectl logs --all-containers=true ${pod} 2>/dev/null | wc -l)\" -gt 0 ]"
+	info "Waiting ${timeout_secs} seconds for pod ${pod} to log something"
+	waitForProcess "${timeout_secs}" 1 "${command}" || return
+	# Report how long it took, so that a test that passes by a hair is told
+	# apart from one that had the output waiting for it all along.
+	info "Pod ${pod} logged something after $((SECONDS - start_seconds))s"
+}
+
 # Execute in a pod a command that is allowed by policy.
 pod_exec_allowed_command() {
 	local -r pod_name="$1"

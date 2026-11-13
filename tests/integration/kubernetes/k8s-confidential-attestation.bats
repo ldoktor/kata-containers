@@ -12,6 +12,15 @@ export KBS="${KBS:-false}"
 export test_key="aatest"
 export KATA_HYPERVISOR="${KATA_HYPERVISOR:-qemu-runtime-rs}"
 export AA_KBC="${AA_KBC:-cc_kbc}"
+# How long to wait for the attestable pod to print the outcome of its CDH
+# request. The pod runs `curl -s <cdh resource>; echo`, so it logs nothing at
+# all until that request completes, no matter whether it returns the resource
+# or an error. The request covers the attestation handshake with the KBS and,
+# on confidential hardware, the retrieval of the TCB collateral; and with the
+# operator backend every policy change rolls the KBS deployment, so each test
+# attests against a cold KBS. That takes far longer than the few seconds these
+# tests used to sleep for.
+export CDH_OUTPUT_TIMEOUT="${CDH_OUTPUT_TIMEOUT:-120}"
 
 setup() {
 	is_confidential_runtime_class || skip "Test not supported for ${KATA_HYPERVISOR}."
@@ -100,7 +109,7 @@ generate_attestation_initdata() {
 		waitForProcess "180" "5" "kubectl logs --all-containers=true ${pod_name} 2>/dev/null | grep -q \"${test_key}\""
 		waitForProcess "120" "5" "kubectl logs --all-containers=true ${pod_name} 2>/dev/null | grep -iq 'Confidential Compute GPUs Ready state:[[:space:]]*ready'"
 	else
-		sleep 5
+		wait_for_pod_logs "${pod_name}" "${CDH_OUTPUT_TIMEOUT}"
 	fi
 
 	kubectl logs --all-containers=true "${pod_name}"
@@ -125,7 +134,7 @@ generate_attestation_initdata() {
 	# Check pod creation
 	kubectl wait --for=condition=Ready --timeout="$timeout" pod "${pod_name}"
 
-	sleep 5
+	wait_for_pod_logs "${pod_name}" "${CDH_OUTPUT_TIMEOUT}"
 
 	kubectl logs --all-containers=true "${pod_name}"
 	cmd="kubectl logs --all-containers=true ${pod_name} | grep -q ${test_key}"
@@ -168,7 +177,7 @@ generate_attestation_initdata() {
 	# Check pod creation
 	kubectl wait --for=condition=Ready --timeout="$timeout" pod "${pod_name}"
 
-	sleep 5
+	wait_for_pod_logs "${pod_name}" "${CDH_OUTPUT_TIMEOUT}"
 
 	kubectl logs --all-containers=true "${pod_name}"
 	cmd="kubectl logs --all-containers=true ${pod_name} | grep -q ${test_key}"
@@ -205,7 +214,7 @@ generate_attestation_initdata() {
 		waitForProcess "180" "5" "kubectl logs --all-containers=true ${pod_name} 2>/dev/null | grep -q \"${test_key}\""
 		waitForProcess "120" "5" "kubectl logs --all-containers=true ${pod_name} 2>/dev/null | grep -iq 'Confidential Compute GPUs Ready state:[[:space:]]*ready'"
 	else
-		sleep 5
+		wait_for_pod_logs "${pod_name}" "${CDH_OUTPUT_TIMEOUT}"
 	fi
 
 	kubectl logs --all-containers=true "${pod_name}"
