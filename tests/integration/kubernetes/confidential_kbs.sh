@@ -180,10 +180,27 @@ kbs_k8s_svc_http_addr() {
 	echo "http://${host}:${port}"
 }
 
+# Print the KBS logs produced since the given start time.
+#
+# Parameters:
+#	$1 - start time, as returned by measure_node_time()
+#	$2 - name of the node that start time was measured on (optional,
+#	     defaults to ${node})
+#
 kbs_k8s_print_logs() {
 	local start_time="$1"
-	local iso_start_time
-	iso_start_time=$(date -d "${start_time}" --iso-8601=seconds)
+	local log_node="${2:-${node:-}}"
+	local iso_start_time=""
+
+	# ${start_time} is a reading of the node's wall clock, and the node does
+	# not necessarily run on the same timezone as the host executing the
+	# tests. Resolve it to an absolute timestamp on the node itself,
+	# otherwise --since-time is off by the difference between the two
+	# timezones and kubectl quietly prints no logs at all.
+	if [[ -n "${log_node}" ]]; then
+		iso_start_time=$(exec_host "${log_node}" date -d '"'"${start_time}"'"' --iso-8601=seconds) || true
+	fi
+	iso_start_time="${iso_start_time:-$(date -d "${start_time}" --iso-8601=seconds)}"
 
 	echo "::group::DEBUG - kbs logs since ${start_time}"
 	kubectl -n "${KBS_NS}" logs -l app=kbs --since-time="${iso_start_time}" --timestamps=true || true

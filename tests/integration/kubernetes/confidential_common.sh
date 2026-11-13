@@ -430,6 +430,6 @@ confidential_teardown_common() {
 
 	# Also try and print the kbs logs on failure
 	if [[ -n "${node_start_time}" && -z "${BATS_TEST_COMPLETED}" ]]; then
-		kbs_k8s_print_logs "${node_start_time}"
+		kbs_k8s_print_logs "${node_start_time}" "${node}"
 	fi
 }
